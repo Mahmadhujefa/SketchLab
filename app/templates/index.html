@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SketchLab — AI-Based Photo-to-Sketch Conversion System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body id="top">
+  <!-- Navigation Bar -->
+  <nav class="navbar" aria-label="Primary Navigation">
+    <div class="nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark" aria-hidden="true">SL</span>
+        <span class="brand-name">SketchLab</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#studio">Home</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#about">About</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="hero-badge">Computer Vision &bull; OpenCV Studio</p>
+      <h1>Turn Your Photos into Beautiful Sketches</h1>
+      <p class="hero-subtitle">
+        Transform photographs of people, animals, buildings, landscapes, and everyday objects
+        into crisp artistic sketches using classical computer vision algorithms—no datasets,
+        external APIs, or deep-learning model training required.
+      </p>
+      <div class="hero-actions">
+        <a href="#studio" class="btn-primary">Start Converting</a>
+        <a href="#how-it-works" class="btn-ghost">How It Works</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    {% if error %}
+      <div class="alert-error" role="alert">
+        <strong>Notice:</strong> {{ error }}
+      </div>
+    {% endif %}
+
+    <!-- Interactive Conversion Studio -->
+    <section id="studio" class="studio-section" aria-label="Photo to Sketch Conversion Studio">
+      <div class="section-heading">
+        <h2>Sketch Conversion Studio</h2>
+        <p>Upload a JPG, JPEG, or PNG image (up to 10 MB), pick a sketch style, and convert.</p>
+      </div>
+
+      <form
+        id="sketch-form"
+        action="/"
+        method="POST"
+        enctype="multipart/form-data"
+        class="studio-card"
+        novalidate
+      >
+        {% set active_style = selected_style if selected_style in ['pencil', 'outline', 'charcoal', 'fine_line', 'edge', 'stipple'] else 'pencil' %}
+        <input type="hidden" id="style-input" name="style" value="{{ active_style }}">
+
+        <!-- Step 1: Image Upload -->
+        <div class="studio-block">
+          <div class="block-header">
+            <span class="step-pill">Step 1</span>
+            <h3>Upload Source Image</h3>
+          </div>
+
+          <div id="drop-zone" class="drop-zone" aria-label="Image upload drop zone">
+            <input
+              type="file"
+              id="photo"
+              name="photo"
+              accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+              class="file-input-hidden"
+            >
+            <div id="drop-prompt" class="drop-prompt">
+              <p class="drop-title">Drag and drop your image here</p>
+              <p class="drop-hint">Supports JPG, JPEG, and PNG up to 10 MB</p>
+              <button type="button" id="browse-btn" class="btn-secondary">Browse Image</button>
+            </div>
+
+            <div id="local-preview" class="local-preview" hidden>
+              <div class="local-thumb-wrap">
+                <img id="local-preview-img" src="" alt="Selected photo preview">
+              </div>
+              <div class="local-meta">
+                <p id="local-filename" class="local-filename"></p>
+                <p id="local-filesize" class="local-filesize"></p>
+                <div class="local-actions">
+                  <button type="button" id="change-image-btn" class="btn-small-outline">Change Image</button>
+                  <button type="button" id="remove-image-btn" class="btn-small-danger">Remove</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p id="client-validation-msg" class="inline-error" role="status" aria-live="polite"></p>
+        </div>
+
+        <!-- Step 2: Style Cards -->
+        <div class="studio-block">
+          <div class="block-header">
+            <span class="step-pill">Step 2</span>
+            <h3>Choose Sketch Style</h3>
+          </div>
+
+          <fieldset class="style-fieldset">
+            <legend class="sr-only">Select sketch style</legend>
+            <div class="style-grid">
+              <label class="style-card {% if active_style == 'pencil' %}is-selected{% endif %}" data-style="pencil">
+                <input
+                  type="radio"
+                  name="style_choice"
+                  value="pencil"
+                  class="sr-only-radio"
+                  {% if active_style == 'pencil' %}checked{% endif %}
+                >
+                <span class="style-name">Pencil</span>
+                <span class="style-desc">Soft graphite shading and tonal gradients with classic sketch texture.</span>
+              </label>
+
+              <label class="style-card {% if active_style == 'outline' %}is-selected{% endif %}" data-style="outline">
+                <input
+                  type="radio"
+                  name="style_choice"
+                  value="outline"
+                  class="sr-only-radio"
+                  {% if active_style == 'outline' %}checked{% endif %}
+                >
+                <span class="style-name">Outline</span>
+                <span class="style-desc">Clean structural contours with smoothed background surfaces.</span>
+              </label>
+
+              <label class="style-card {% if active_style == 'charcoal' %}is-selected{% endif %}" data-style="charcoal">
+                <input
+                  type="radio"
+                  name="style_choice"
+                  value="charcoal"
+                  class="sr-only-radio"
+                  {% if active_style == 'charcoal' %}checked{% endif %}
+                >
+                <span class="style-name">Charcoal</span>
+                <span class="style-desc">Rich dark shadows and bold contrast inspired by charcoal drawing.</span>
+              </label>
+
+              <label class="style-card {% if active_style == 'fine_line' %}is-selected{% endif %}" data-style="fine_line">
+                <input
+                  type="radio"
+                  name="style_choice"
+                  value="fine_line"
+                  class="sr-only-radio"
+                  {% if active_style == 'fine_line' %}checked{% endif %}
+                >
+                <span class="style-name">Fine-Line</span>
+                <span class="style-desc">Delicate, high-detail line work that preserves intricate textures.</span>
+              </label>
+
+              <label class="style-card {% if active_style == 'edge' %}is-selected{% endif %}" data-style="edge">
+                <input
+                  type="radio"
+                  name="style_choice"
+                  value="edge"
+                  class="sr-only-radio"
+                  {% if active_style == 'edge' %}checked{% endif %}
+                >
+                <span class="style-name">Edge</span>
+                <span class="style-desc">Crisp boundary lines extracted through classical edge detection.</span>
+              </label>
+
+              <label class="style-card {% if active_style == 'stipple' %}is-selected{% endif %}" data-style="stipple">
+                <input
+                  type="radio"
+                  name="style_choice"
+                  value="stipple"
+                  class="sr-only-radio"
+                  {% if active_style == 'stipple' %}checked{% endif %}
+                >
+                <span class="style-name">Stipple</span>
+                <span class="style-desc">Pointillist dot-density shading that builds depth from fine dots.</span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
+
+        <!-- Step 3: Submit -->
+        <div class="submit-bar">
+          <button type="submit" id="convert-btn" class="btn-primary btn-convert">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="convert-btn-label">Convert to Sketch</span>
+          </button>
+          <p id="loading-status" class="loading-status" hidden>
+            Processing image with OpenCV... Please wait.
+          </p>
+        </div>
+      </form>
+    </section>
+
+    <!-- Result Section -->
+    {% if original_filename and sketch_filename %}
+      <section id="results" class="results-section" aria-label="Converted Sketch Results">
+        <div class="results-header">
+          <div>
+            <h2>Conversion Result</h2>
+            <p class="results-meta">
+              Style applied: <strong>{{ active_style | replace('_', ' ') | title }}</strong>
+            </p>
+          </div>
+          <div class="results-actions">
+            <a
+              href="{{ url_for('static', filename='outputs/' ~ sketch_filename) }}"
+              download="{{ sketch_filename }}"
+              class="btn-download"
+            >
+              Download Sketch
+            </a>
+            <button type="button" id="convert-another-btn" class="btn-secondary">
+              Convert Another Image
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Before / After Comparison Slider -->
+        <div class="comparison-card">
+          <div class="comparison-top">
+            <h3>Before &amp; After Comparison Slider</h3>
+            <span class="comparison-hint">Drag slider or move range control</span>
+          </div>
+
+          <div class="comparison-stage" id="comparison-stage">
+            <img
+              src="{{ url_for('static', filename='outputs/' ~ sketch_filename) }}"
+              alt="Generated sketch result"
+              class="comparison-img-after"
+            >
+            <div class="comparison-before-wrap" id="comparison-before-wrap">
+              <img
+                id="comparison-before-img"
+                src="{{ url_for('static', filename='uploads/' ~ original_filename) }}"
+                alt="Original uploaded photo"
+                class="comparison-img-before"
+              >
+            </div>
+            <div class="comparison-divider" id="comparison-divider" aria-hidden="true">
+              <span class="comparison-handle">&harr;</span>
+            </div>
+          </div>
+
+          <div class="slider-control-row">
+            <label for="compare-range" class="slider-label">
+              Split Position: <span id="compare-pct">50%</span>
+            </label>
+            <input
+              type="range"
+              id="compare-range"
+              min="0"
+              max="100"
+              value="50"
+              class="compare-range"
+              aria-label="Compare original photo and generated sketch"
+            >
+          </div>
+        </div>
+
+        <!-- Side-by-Side Cards -->
+        <div class="preview-grid">
+          <article class="preview-card">
+            <h3>Original Photo</h3>
+            <div class="image-frame">
+              <img
+                src="{{ url_for('static', filename='uploads/' ~ original_filename) }}"
+                alt="Uploaded original photograph"
+              >
+            </div>
+          </article>
+
+          <article class="preview-card">
+            <h3>Generated Sketch</h3>
+            <div class="image-frame">
+              <img
+                src="{{ url_for('static', filename='outputs/' ~ sketch_filename) }}"
+                alt="Generated sketch image"
+              >
+            </div>
+            <div class="download-row">
+              <a
+                href="{{ url_for('static', filename='outputs/' ~ sketch_filename) }}"
+                download="{{ sketch_filename }}"
+                class="btn-download"
+              >
+                Download Sketch
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+    {% endif %}
+
+    <!-- Features Section -->
+    <section id="features" class="info-section" aria-label="Features">
+      <div class="section-heading">
+        <h2>Key Features</h2>
+        <p>Designed for clarity, speed, and hands-on computer vision exploration.</p>
+      </div>
+
+      <div class="cards-3">
+        <article class="info-card">
+          <h3>Six Distinct Sketch Styles</h3>
+          <p>Switch effortlessly between Pencil, Outline, Charcoal, Fine-Line, Edge, and Stipple modes.</p>
+        </article>
+        <article class="info-card">
+          <h3>General Photo Support</h3>
+          <p>Works across portraits, pets, architecture, scenery, and everyday objects in JPG, JPEG, or PNG.</p>
+        </article>
+        <article class="info-card">
+          <h3>Side-by-Side &amp; Slider View</h3>
+          <p>Inspect transformations with an interactive before/after comparison slider and instant download.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section id="how-it-works" class="info-section" aria-label="How It Works">
+      <div class="section-heading">
+        <h2>How It Works</h2>
+        <p>Deterministic image processing from upload to downloadable sketch.</p>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-card">
+          <span class="step-num">01</span>
+          <h3>Upload &amp; Validate</h3>
+          <p>Select or drop a JPG, JPEG, or PNG image up to 10 MB; Flask validates format and integrity.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">02</span>
+          <h3>Select Style</h3>
+          <p>Pick one of six sketch styles tailored to tonal shading, crisp edges, or dot-based texture.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">03</span>
+          <h3>OpenCV Processing</h3>
+          <p>NumPy arrays and OpenCV filters compute intensity, gradients, smoothing, and tone mapping.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">04</span>
+          <h3>Compare &amp; Download</h3>
+          <p>Review the original and sketch side by side or via the slider, then save your result.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- About & Technologies Section -->
+    <section id="about" class="info-section" aria-label="About SketchLab and Technologies">
+      <div class="about-grid">
+        <article class="about-card">
+          <h2>About SketchLab</h2>
+          <p>
+            SketchLab is the web interface for an M.Tech computer vision project focused on
+            converting everyday photographs into artistic sketches using interpretable image-processing
+            pipelines rather than black-box training datasets or external cloud APIs.
+          </p>
+        </article>
+
+        <article class="about-card">
+          <h2>Technologies Used</h2>
+          <div class="tech-tags">
+            <span class="tech-tag">Python</span>
+            <span class="tech-tag">Flask</span>
+            <span class="tech-tag">OpenCV</span>
+            <span class="tech-tag">NumPy</span>
+            <span class="tech-tag">HTML5</span>
+            <span class="tech-tag">CSS3</span>
+            <span class="tech-tag">Vanilla JavaScript</span>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <p class="footer-brand"><strong>SketchLab</strong> — AI-Based Photo-to-Sketch Conversion System Using Computer Vision Techniques</p>
+      <div class="footer-links">
+        <a href="#top">Home</a>
+        <a href="#features">Features</a>
+        <a href="#about">About</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const MAX_SIZE_BYTES = 10 * 1024 * 1024;
+      const ALLOWED_EXTS = [".jpg", ".jpeg", ".png"];
+
+      const form = document.getElementById("sketch-form");
+      const fileInput = document.getElementById("photo");
+      const styleInput = document.getElementById("style-input");
+      const styleCards = Array.from(document.querySelectorAll(".style-card"));
+      const styleRadios = Array.from(document.querySelectorAll('input[name="style_choice"]'));
+
+      const dropZone = document.getElementById("drop-zone");
+      const dropPrompt = document.getElementById("drop-prompt");
+      const browseBtn = document.getElementById("browse-btn");
+      const localPreview = document.getElementById("local-preview");
+      const localPreviewImg = document.getElementById("local-preview-img");
+      const localFilename = document.getElementById("local-filename");
+      const localFilesize = document.getElementById("local-filesize");
+      const changeImageBtn = document.getElementById("change-image-btn");
+      const removeImageBtn = document.getElementById("remove-image-btn");
+      const validationMsg = document.getElementById("client-validation-msg");
+
+      const convertBtn = document.getElementById("convert-btn");
+      const convertBtnLabel = document.getElementById("convert-btn-label");
+      const loadingStatus = document.getElementById("loading-status");
+
+      let currentObjectUrl = null;
+      let isSubmitting = false;
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
+        if (bytes < 1024 * 1024) {
+          return (bytes / 1024).toFixed(1) + " KB";
+        }
+        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+      }
+
+      function hasValidExtension(filename) {
+        const lower = (filename || "").toLowerCase();
+        return ALLOWED_EXTS.some((ext) => lower.endsWith(ext));
+      }
+
+      function validateFile(file) {
+        if (!file) {
+          return "Please select a JPG, JPEG, or PNG image before converting.";
+        }
+        if (!hasValidExtension(file.name)) {
+          return "Unsupported file extension. Please choose a .jpg, .jpeg, or .png image.";
+        }
+        if (file.size > MAX_SIZE_BYTES) {
+          return "File exceeds the 10 MB limit. Please choose a smaller image.";
+        }
+        return "";
+      }
+
+      function clearLocalPreview() {
+        if (currentObjectUrl) {
+          URL.revokeObjectURL(currentObjectUrl);
+          currentObjectUrl = null;
+        }
+        localPreviewImg.removeAttribute("src");
+        localFilename.textContent = "";
+        localFilesize.textContent = "";
+        localPreview.hidden = true;
+        dropPrompt.hidden = false;
+      }
+
+      function showLocalPreview(file) {
+        clearLocalPreview();
+        currentObjectUrl = URL.createObjectURL(file);
+        localPreviewImg.src = currentObjectUrl;
+        localFilename.textContent = file.name;
+        localFilesize.textContent = formatBytes(file.size);
+        dropPrompt.hidden = true;
+        localPreview.hidden = false;
+      }
+
+      function handleSelectedFile(file) {
+        validationMsg.textContent = "";
+        if (!file) {
+          clearLocalPreview();
+          return;
+        }
+        const errorText = validateFile(file);
+        if (errorText) {
+          fileInput.value = "";
+          clearLocalPreview();
+          validationMsg.textContent = errorText;
+          return;
+        }
+        showLocalPreview(file);
+      }
+
+      function syncStyleSelection(chosenStyle) {
+        const normalized = chosenStyle || "pencil";
+        styleInput.value = normalized;
+        styleCards.forEach((card) => {
+          const isMatch = card.getAttribute("data-style") === normalized;
+          card.classList.toggle("is-selected", isMatch);
+          const radio = card.querySelector('input[name="style_choice"]');
+          if (radio) {
+            radio.checked = isMatch;
+          }
+        });
+      }
+
+      function resetSubmittingState() {
+        isSubmitting = false;
+        if (convertBtn) {
+          convertBtn.disabled = false;
+          convertBtn.classList.remove("is-loading");
+        }
+        if (convertBtnLabel) {
+          convertBtnLabel.textContent = "Convert to Sketch";
+        }
+        if (loadingStatus) {
+          loadingStatus.hidden = true;
+        }
+      }
+
+      // Style Card & Radio Selection
+      styleRadios.forEach((radio) => {
+        radio.addEventListener("change", () => {
+          if (radio.checked) {
+            syncStyleSelection(radio.value);
+          }
+        });
+      });
+
+      styleCards.forEach((card) => {
+        card.addEventListener("click", () => {
+          const chosenStyle = card.getAttribute("data-style") || "pencil";
+          syncStyleSelection(chosenStyle);
+        });
+      });
+
+      // Browse & Change/Remove Image Controls
+      browseBtn.addEventListener("click", () => {
+        fileInput.click();
+      });
+
+      changeImageBtn.addEventListener("click", () => {
+        fileInput.click();
+      });
+
+      removeImageBtn.addEventListener("click", () => {
+        fileInput.value = "";
+        validationMsg.textContent = "";
+        clearLocalPreview();
+      });
+
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+        handleSelectedFile(file);
+      });
+
+      // Drag and Drop Events
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          dropZone.classList.add("is-dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          dropZone.classList.remove("is-dragover");
+        });
+      });
+
+      dropZone.addEventListener("drop", (event) => {
+        validationMsg.textContent = "";
+        const dt = event.dataTransfer;
+        if (!dt || !dt.files || dt.files.length === 0) return;
+        const droppedFile = dt.files[0];
+
+        const errorText = validateFile(droppedFile);
+        if (errorText) {
+          fileInput.value = "";
+          clearLocalPreview();
+          validationMsg.textContent = errorText;
+          return;
+        }
+
+        try {
+          if (typeof DataTransfer === "undefined") {
+            throw new Error("DataTransfer unavailable");
+          }
+          const transfer = new DataTransfer();
+          transfer.items.add(droppedFile);
+          fileInput.files = transfer.files;
+
+          if (!fileInput.files || fileInput.files.length === 0) {
+            throw new Error("File input did not accept dropped file");
+          }
+        } catch (err) {
+          fileInput.value = "";
+          clearLocalPreview();
+          validationMsg.textContent =
+            "Drag-and-drop could not attach the file in this browser. Please click \"Browse Image\" to select your file.";
+          return;
+        }
+
+        showLocalPreview(droppedFile);
+      });
+
+      // Form Submit Validation & Loading Guard
+      form.addEventListener("submit", (event) => {
+        if (isSubmitting) {
+          event.preventDefault();
+          return;
+        }
+
+        const file = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+        const errorText = validateFile(file);
+        if (errorText) {
+          event.preventDefault();
+          validationMsg.textContent = errorText;
+          return;
+        }
+
+        validationMsg.textContent = "";
+        isSubmitting = true;
+        convertBtn.disabled = true;
+        convertBtn.classList.add("is-loading");
+        convertBtnLabel.textContent = "Converting...";
+        loadingStatus.hidden = false;
+      });
+
+      // Reset loading state if restored from browser history / bfcache
+      window.addEventListener("pageshow", () => {
+        resetSubmittingState();
+      });
+
+      // Before / After Comparison Slider
+      const compareRange = document.getElementById("compare-range");
+      const beforeWrap = document.getElementById("comparison-before-wrap");
+      const beforeImg = document.getElementById("comparison-before-img");
+      const divider = document.getElementById("comparison-divider");
+      const comparePct = document.getElementById("compare-pct");
+      const stage = document.getElementById("comparison-stage");
+
+      function syncBeforeImageWidth() {
+        if (stage && beforeImg) {
+          beforeImg.style.width = stage.clientWidth + "px";
+        }
+      }
+
+      function updateComparison(pctValue) {
+        const clamped = Math.max(0, Math.min(100, Number(pctValue) || 50));
+        if (beforeWrap) {
+          beforeWrap.style.width = clamped + "%";
+        }
+        if (divider) {
+          divider.style.left = clamped + "%";
+        }
+        if (comparePct) {
+          comparePct.textContent = Math.round(clamped) + "%";
+        }
+        if (compareRange && Number(compareRange.value) !== Math.round(clamped)) {
+          compareRange.value = String(Math.round(clamped));
+        }
+      }
+
+      if (compareRange && stage) {
+        syncBeforeImageWidth();
+        updateComparison(compareRange.value);
+
+        compareRange.addEventListener("input", () => {
+          updateComparison(compareRange.value);
+        });
+
+        let draggingSlider = false;
+
+        function setFromPointer(clientX) {
+          const rect = stage.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          const pct = ((clientX - rect.left) / rect.width) * 100;
+          updateComparison(pct);
+        }
+
+        if (divider) {
+          divider.addEventListener("pointerdown", (e) => {
+            draggingSlider = true;
+            divider.setPointerCapture(e.pointerId);
+            setFromPointer(e.clientX);
+          });
+
+          divider.addEventListener("pointermove", (e) => {
+            if (!draggingSlider) return;
+            setFromPointer(e.clientX);
+          });
+
+          divider.addEventListener("pointerup", () => {
+            draggingSlider = false;
+          });
+
+          divider.addEventListener("pointercancel", () => {
+            draggingSlider = false;
+          });
+        }
+
+        window.addEventListener("resize", syncBeforeImageWidth);
+      }
+
+      // Convert Another Image Action
+      const convertAnotherBtn = document.getElementById("convert-another-btn");
+      if (convertAnotherBtn) {
+        convertAnotherBtn.addEventListener("click", () => {
+          resetSubmittingState();
+          fileInput.value = "";
+          validationMsg.textContent = "";
+          clearLocalPreview();
+          const studioEl = document.getElementById("studio");
+          if (studioEl) {
+            studioEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
